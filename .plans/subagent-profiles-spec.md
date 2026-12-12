@@ -1,0 +1,72 @@
+# Subagent profiles — design for review
+
+## Goal
+
+Define a reusable subagent type in Markdown, select that type when launching a new agent, and continue to address each launched agent by its own name. Match the useful part of `@tintinweb/pi-subagents`: Markdown role definitions with YAML frontmatter, model selection, and a type selector on the spawn tool. This spec does not authorize implementation yet.
+
+An **agent profile** describes a reusable role. A **tool profile** controls tools and permissions. A **running or saved agent** is an instance of either a profile-backed or a general-purpose launch. A profile definition is never a conversation or a target for steering.
+
+## 1. Create a profile
+
+Author agent profiles in an editor. `/agents` does not edit profile files in this version.
+
+- Personal: `~/.pi/agents/<name>.md`. This is the intended reading of the requested `.pi/agents` location; the reference extension instead defaults to `~/.pi/agent/agents/`.
+- Project: `<project>/.pi/agents/<name>.md`, loaded only in trusted projects. The project location is scoped to the session's project, not the process-wide current directory or a directory selected by a child.
+- A trusted project definition takes precedence over a personal definition with the same name. Names are lowercase slugs. Duplicate names within one location are configuration errors, not last-file-wins. Malformed or unavailable entries produce a short diagnostic and are not silently run as a general-purpose agent. If an identifiable overriding project definition is invalid, do not silently run a personal definition instead.
+
+Example `.pi/agents/reviewer.md`:
+
+```markdown
+---
+name: reviewer
+description: Review code for bugs and missing tests.
+model: LiteLLM/github_copilot/gpt-6-luna
+tool_profile: ask
+---
+Review for correctness, regressions, and missing tests. Cite file and line.
+Do not edit files.
+```
+
+The first version supports these frontmatter fields:
+
+| Field | Purpose |
+| --- | --- |
+| `name` | Required type name, e.g. `reviewer`. Not the name of a launched agent. |
+| `description` | Required short description of when to use this type. Separate from a run's `agent.description`. |
+| `model` | Optional default, using the current exact `provider/id` syntax. |
+| `tool_profile` | Optional existing tool-profile ID, e.g. `ask`. This is not a permission grant. |
+
+The body is the role's instructions. Give the child its normal instructions and project conventions plus this body. Send the launch `prompt` separately as the task. Do not copy the parent's conversation into the child just because a profile was selected. No prompt replacement mode, shipped role profiles, or package-supplied profiles in this version. The existing untyped `agent` remains the general-purpose option.
+
+## 2. Discover and launch
+
+**From the chat:** ask the parent to use a profile, e.g. “Use the reviewer to check the auth changes.” The model needs a current catalog of available type names and short descriptions when it has access to `agent`; it does not need the Markdown body to choose a type. Launch one subagent with the existing `agent` tool:
+
+```json
+{
+  "subagent_type": "reviewer",
+  "name": "auth-review",
+  "description": "Review auth changes",
+  "prompt": "Review the pending changes under src/auth for correctness and regressions."
+}
+```
+
+`subagent_type` is optional and spawn-only. An explicitly requested unknown or unavailable type returns an actionable error, never a general-purpose fallback. The existing foreground default and `run_in_background` flag are unchanged for model launches.
+
+**Directly in the UI:** `/agents → Profiles` opens a compact list of definitions, separate from live and saved agents. Show the type name and description; inspecting a profile also shows its source, model default, and selected tool profile, if any. Select a profile, enter the task, and submit to launch. Browsing or selecting does not start anything. Proposed default for this interactive route: start in the background and open the existing agent viewer after launch; closing the viewer does not stop it. Use the same launch and approval checks as the model route. Keep the existing `/agents` list, direct `/agents open <name>` path, and fleet navigation intact.
+
+Model precedence is **explicit launch model → profile model → parent's model**. Reject an unavailable effective model with a clear reason rather than switching models silently. A configured `tool_profile` is not an overridable model default: a conflicting `agent.profile` is rejected. When `tool_profile` is absent, the existing `agent.profile` behavior is unchanged. All tool visibility, permissions, approvals, and parent ceilings still come from the existing policy service; selecting a type cannot widen them. Bind approvals to the resolved launch configuration so edits to a profile cannot change a previously reviewed launch.
+
+## 3. Work with the launched agent
+
+The agent has its own instance name, explicit or generated by the current naming rules. Multiple launches of `reviewer` produce separate agents. `@auth-review`, `/agents open auth-review`, `steer_subagent`, `get_subagent_result`, and `agent` with `resume` all target an existing name, not a type. A reference to `@reviewer` never launches an agent; if an existing agent is named `reviewer`, it targets that agent as it does today. Use the instance name prominently in the list, viewer, and completion cards; never expose internal IDs.
+
+Proposed lifecycle rule: file edits affect new launches, not running or saved instances. Resuming uses the saved conversation, role instructions, and model from the original launch; editing or deleting a definition does not replace that agent's instructions or create a new instance. Current tool permissions and policy still apply on resume. `subagent_type` cannot be passed with `resume`. Background delivery, steering, and completion cards keep their current behavior.
+
+## Acceptance checks
+
+- A personal definition, a trusted project override, and an invalid definition are discoverable or reported as specified; untrusted project definitions are never loaded.
+- All three model-selection cases work and an unknown type or unavailable model fails clearly.
+- A profiled child receives its normal instructions, the role body, and a separate task. An ordinary child is unaffected.
+- Launching the same type twice gives two independent names and conversations; `@name` never spawns a type, and resume keeps the existing instance.
+- Chat and UI launch honor the same permission ceiling and approval rules. Offline terminal coverage exercises browsing, canceling without launch, launching, and opening the resulting instance.
