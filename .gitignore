@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+.harness/
+.test-tmp/
+dist/
+coverage/
+*.tsbuildinfo
+.DS_Store

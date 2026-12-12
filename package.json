@@ -1,0 +1,62 @@
+{
+  "name": "pi-config-harness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi with six default local extensions and native lifecycle integration",
+  "engines": { "node": ">=22.23.1" },
+  "scripts": {
+    "bootstrap:local": "node scripts/bootstrap-local.mjs",
+    "build:native": "node native/build.mjs",
+    "postbootstrap:local": "npm run build:native",
+    "prestart": "npm run build:native",
+    "start": "node scripts/pi-native.mjs",
+    "start:acp": "node --experimental-strip-types bin/pi-acp.ts",
+    "test:acp": "node --experimental-strip-types --test tests/acp/*.test.ts",
+    "start:managed": "node --experimental-strip-types bin/pi-harness.ts",
+    "precheck:host": "npm run build:native",
+    "pretest:host": "npm run build:native",
+    "pretest:core": "npm run build:native",
+    "pretest": "npm run build:native",
+
+    "check:host": "node --experimental-strip-types bin/pi-harness.ts --check",
+    "typecheck:launcher": "node scripts/typecheck-launcher.mjs",
+    "test:host": "node --experimental-strip-types --test tests/core/host*.test.ts tests/core/runner*.test.ts",
+    "pretest:native": "npm run build:native",
+    "test:native": "node --experimental-strip-types --test tests/core/native-coordinator.test.ts tests/core/native-session-lifecycle.test.ts tests/extensions/repository-map/native-loader.test.ts",
+    "typecheck": "node node_modules/typescript/bin/tsc --project tsconfig.json && node node_modules/typescript/bin/tsc --project core/acp/tsconfig.json",
+    "test": "node --experimental-strip-types --test tests/core/*.test.ts tests/extensions/*/*.test.ts tests/acp/*.test.ts",
+    "test:core": "node --experimental-strip-types --test tests/core/*.test.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.81"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "tree-sitter": "0.21.1",
+    "tree-sitter-javascript": "0.21.4",
+    "tree-sitter-typescript": "0.21.2",
+    "tree-sitter-python": "0.21.0"
+  },
+  "peerDependenciesMeta": {
+    "tree-sitter": { "optional": true },
+    "tree-sitter-javascript": { "optional": true },
+    "tree-sitter-typescript": { "optional": true },
+    "tree-sitter-python": { "optional": true }
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/edit-review/index.ts",
+      "./extensions/sandbox/index.ts",
+      "./extensions/tool-profiles/index.ts",
+      "./extensions/subagents/index.ts",
+      "./extensions/steering/index.ts",
+      "./extensions/context-attachments/index.ts"
+    ]
+  }
+}
