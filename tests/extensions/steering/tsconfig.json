@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.json",
+  "include": [
+    "../../../core/**/*.ts",
+    "../../../extensions/steering/**/*.ts",
+    "../../helpers/runtime.ts",
+    "./**/*.ts"
+  ]
+}
